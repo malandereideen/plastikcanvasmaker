@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>plastikcanvasmaker · makr.tools</title>
+    <link rel="stylesheet" href="fonts/fonts.css">
+    <link rel="stylesheet" href="brand.css">
+    <style>
+        :root {
+            /* Tool-Farben auf das makr.tools-Design-System gemappt */
+            --bg-dark: var(--bg);
+            --panel-bg: var(--surface);
+            /* --text erbt aus brand.css */
+            --accent: var(--blue);
+            --input-bg: var(--surface-2);
+        }
+
+        body {
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            font-family: var(--font-sans);
+            background-color: var(--bg-dark);
+            color: var(--text);
+            overflow: hidden;
+            user-select: none;
+        }
+        .app-shell { display: flex; flex: 1; min-height: 0; }
+
+        /* --- Linke & Rechte Leiste --- */
+        .sidebar {
+            width: 280px;
+            background-color: var(--panel-bg);
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+            z-index: 10;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .main-area {
+            flex-grow: 1;
+            position: relative;
+            background-color: #1a252f;
+            overflow: hidden;
+            cursor: crosshair;
+            /* Ein feines Muster für den Hintergrund, damit es edler wirkt */
+            background-image: radial-gradient(#2c3e50 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        h2, h3 { 
+            margin-top: 0; 
+            border-bottom: 2px solid var(--accent); 
+            padding-bottom: 5px; 
+            margin-bottom: 15px;
+        }
+        
+        h3 { font-size: 1rem; color: var(--text-muted); border-color: var(--border-strong); margin-top: 10px; }
+
+        .control-group {
+            margin-bottom: 20px;
+            background: var(--surface-2);
+            padding: 10px;
+            border-radius: 6px;
+        }
+
+        .input-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        label { font-size: 0.85rem; color: var(--text-muted); }
+
+        input[type="number"], input[type="text"] {
+            width: 60px;
+            padding: 4px;
+            background: var(--input-bg);
+            border: 1px solid var(--border-strong);
+            color: var(--text);
+            border-radius: 3px;
+            text-align: right;
+            font-family: var(--font-mono);
+        }
+
+        input[type="color"] {
+            border: none;
+            width: 40px;
+            height: 30px;
+            background: none;
+            cursor: pointer;
+        }
+
+        button {
+            width: 100%;
+            padding: 10px;
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 4px;
+            font-weight: bold;
+            margin-top: 5px;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+        }
+        button:hover { background-color: var(--blue-deep); transform: translateY(-1px); }
+        button:active { transform: translateY(0); }
+        button.secondary { background-color: var(--surface-2); color: var(--text); margin-top: 10px; }
+        button.secondary:hover { background-color: var(--border); }
+        button.btn-export { background-color: var(--orange); color: var(--on-orange); }
+        button.btn-export:hover { background-color: var(--orange-deep); }
+
+        /* --- Listen Styles --- */
+        ul { list-style: none; padding: 0; margin: 0; }
+        
+        .list-item {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            background: var(--surface-2);
+            margin-bottom: 4px;
+            border-radius: 4px;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .list-item:hover { background: var(--border); }
+        .list-item.active { border-color: var(--accent); background: var(--blue-tint); }
+
+        /* Das Garn-Icon in der Liste soll auch Textur haben */
+        .yarn-preview {
+            width: 24px; height: 24px; 
+            border-radius: 50%; margin-right: 10px;
+            border: 2px solid var(--surface);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            background-image: linear-gradient(45deg, rgba(0,0,0,0.2) 25%, transparent 25%, transparent 50%, rgba(0,0,0,0.2) 50%, rgba(0,0,0,0.2) 75%, transparent 75%, transparent);
+            background-size: 4px 4px;
+        }
+
+        .stitch-info { flex-grow: 1; font-size: 0.8rem; font-family: monospace; opacity: 0.8; }
+        .delete-btn {
+            background: none; border: none; color: #e74c3c; 
+            width: auto; padding: 0 5px; font-size: 1.2rem;
+            margin: 0;
+        }
+        .delete-btn:hover { background: none; color: #ffadad; transform: none; }
+
+        /* --- Overlay Info --- */
+        #statusOverlay {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            color: #ddd;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+    </style>
+</head>
+<body>
+
+<header class="brand-header">
+    <a class="wordmark" href="https://makr.tools/">
+        <span class="mark" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 16 9 5 9-5"/><path d="m3 12 9 5 9-5"/></svg></span>
+        makr<span class="dot">.</span>tools
+    </a>
+    <nav class="brand-nav">
+        <span class="badge badge--live">plastikcanvasmaker</span>
+        <button class="btn" id="mkr-theme" type="button" aria-label="Hell/Dunkel umschalten" title="Hell/Dunkel umschalten" style="padding:6px 10px; line-height:1;">☾</button>
+    </nav>
+</header>
+<script>
+    (function () {
+        var root = document.documentElement, KEY = 'mkr-theme';
+        var q = new URLSearchParams(location.search).get('theme');
+        var saved = q || localStorage.getItem(KEY);
+        if (saved) root.dataset.theme = saved;
+        var btn = document.getElementById('mkr-theme');
+        function sync() { btn.textContent = root.dataset.theme === 'dark' ? '☾' : '☀'; }
+        sync();
+        btn.addEventListener('click', function () {
+            root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+            localStorage.setItem(KEY, root.dataset.theme);
+            sync();
+        });
+    })();
+</script>
+
+<div class="app-shell">
+
+    <!-- LINKE SEITE -->
+    <div class="sidebar">
+        <h2>Canvas Setup</h2>
+        
+        <div class="control-group">
+            <h3>Gitter (mm)</h3>
+            <div class="input-row">
+                <label>Breite (Löcher)</label>
+                <input type="number" id="gridCols" value="30" min="2">
+            </div>
+            <div class="input-row">
+                <label>Höhe (Löcher)</label>
+                <input type="number" id="gridRows" value="20" min="2">
+            </div>
+            <div class="input-row">
+                <label>Lochgröße</label>
+                <input type="number" id="holeSize" value="2.5" step="0.1" min="0.5">
+            </div>
+            <div class="input-row">
+                <label>Stegdicke</label>
+                <input type="number" id="gapSize" value="1.5" step="0.1" min="0.1">
+            </div>
+            <button onclick="app.updateGrid()">Canvas anwenden</button>
+        </div>
+
+        <div class="control-group">
+            <h3>Garn Einstellungen</h3>
+            <div class="input-row">
+                <label>Farbe</label>
+                <input type="color" id="yarnColor" value="#3498db">
+            </div>
+            <div class="input-row">
+                <label>Dicke (mm)</label>
+                <input type="number" id="yarnThickness" value="2.2" step="0.1" min="0.1">
+            </div>
+            <button onclick="app.addYarn()">+ Garn hinzufügen</button>
+        </div>
+
+        <h3>Meine Garne</h3>
+        <ul id="yarnList"></ul>
+
+        <div style="margin-top:auto">
+            <button class="secondary" onclick="app.saveProject()">💾 Speichern</button>
+            <button class="secondary" onclick="document.getElementById('fileLoader').click()">📂 Laden</button>
+            <input type="file" id="fileLoader" style="display:none" accept=".json" onchange="app.loadProject(this)">
+            <button class="btn-export" onclick="app.exportSVG()">🖼️ SVG Export</button>
+        </div>
+    </div>
+
+    <!-- MITTE -->
+    <div class="main-area" id="mainWrapper">
+        <canvas id="canvas"></canvas>
+        <div id="statusOverlay">Rechtsklick: Verschieben • Mausrad: Zoom • Linksklick: Sticken</div>
+    </div>
+
+    <!-- RECHTE SEITE -->
+    <div class="sidebar">
+        <h2>Gesetzte Pfade</h2>
+        <div style="flex-grow:1; overflow-y:auto">
+            <ul id="stitchList"></ul>
+        </div>
+        <button class="secondary" onclick="app.clearStitches()">Alles löschen</button>
+    </div>
+
+</div><!-- /app-shell -->
+
+    <script>
+        class App {
+            constructor() {
+                this.canvas = document.getElementById('canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.wrapper = document.getElementById('mainWrapper');
+                
+                this.grid = {
+                    cols: 30, rows: 20, holeSize: 2.5, gapSize: 1.5
+                };
+
+                this.baseScale = 15; 
+                this.view = {
+                    zoom: 1.2, x: 50, y: 50,
+                    isDragging: false, lastMouse: { x: 0, y: 0 }
+                };
+
+                // Ein hübsches Start-Blau wie auf dem Bild
+                this.yarns = [
+                    { id: 1, color: '#3b6c9b', thickness: 2.2, active: true },
+                    { id: 2, color: '#e74c3c', thickness: 2.2, active: false }
+                ];
+                this.stitches = []; 
+                this.stitchCounter = 1;
+                this.yarnCounter = 3;
+
+                this.tempStart = null;
+                this.hoverHole = null;
+
+                this.init();
+            }
+
+            init() {
+                window.addEventListener('resize', () => this.resize());
+                this.canvas.addEventListener('mousedown', e => this.onMouseDown(e));
+                window.addEventListener('mousemove', e => this.onMouseMove(e));
+                window.addEventListener('mouseup', e => this.onMouseUp(e));
+                this.canvas.addEventListener('wheel', e => this.onWheel(e), { passive: false });
+                this.canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+                this.resize();
+                this.renderUI();
+                this.requestDraw();
+            }
+
+            resize() {
+                this.canvas.width = this.wrapper.clientWidth;
+                this.canvas.height = this.wrapper.clientHeight;
+                this.requestDraw();
+            }
+
+            updateGrid() {
+                this.grid.cols = parseInt(document.getElementById('gridCols').value);
+                this.grid.rows = parseInt(document.getElementById('gridRows').value);
+                this.grid.holeSize = parseFloat(document.getElementById('holeSize').value);
+                this.grid.gapSize = parseFloat(document.getElementById('gapSize').value);
+                this.stitches = []; 
+                this.renderUI();
+                this.requestDraw();
+            }
+
+            // --- Koordinaten ---
+
+            screenToGrid(screenX, screenY) {
+                const worldX_px = (screenX - this.view.x) / this.view.zoom;
+                const worldY_px = (screenY - this.view.y) / this.view.zoom;
+                const worldX_mm = worldX_px / this.baseScale;
+                const worldY_mm = worldY_px / this.baseScale;
+
+                const cellSize = this.grid.gapSize + this.grid.holeSize;
+                const localX = worldX_mm - this.grid.gapSize;
+                const localY = worldY_mm - this.grid.gapSize;
+
+                if (localX < 0 || localY < 0) return null;
+
+                const col = Math.floor(localX / cellSize);
+                const row = Math.floor(localY / cellSize);
+                const inCellX = localX % cellSize;
+                const inCellY = localY % cellSize;
+
+                if (col >= 0 && col < this.grid.cols && row >= 0 && row < this.grid.rows) {
+                    if (inCellX <= this.grid.holeSize && inCellY <= this.grid.holeSize) {
+                        return { col, row };
+                    }
+                }
+                return null;
+            }
+
+            gridToMM(col, row) {
+                const cellSize = this.grid.gapSize + this.grid.holeSize;
+                const x = this.grid.gapSize + col * cellSize + (this.grid.holeSize / 2);
+                const y = this.grid.gapSize + row * cellSize + (this.grid.holeSize / 2);
+                return { x, y };
+            }
+
+            // --- Color Helper ---
+            // Erstellt dunklere/hellere Varianten einer Hex-Farbe
+            adjustColor(color, amount) {
+                let usePound = false;
+                if (color[0] == "#") { color = color.slice(1); usePound = true; }
+                let num = parseInt(color, 16);
+                let r = (num >> 16) + amount;
+                if (r > 255) r = 255; else if (r < 0) r = 0;
+                let b = ((num >> 8) & 0x00FF) + amount;
+                if (b > 255) b = 255; else if (b < 0) b = 0;
+                let g = (num & 0x0000FF) + amount;
+                if (g > 255) g = 255; else if (g < 0) g = 0;
+                return (usePound ? "#" : "") + (g | (b << 8) | (r << 16)).toString(16).padStart(6,'0');
+            }
+
+            // --- Drawing ---
+
+            requestDraw() {
+                window.requestAnimationFrame(() => this.draw());
+            }
+
+            draw() {
+                const ctx = this.ctx;
+                const w = this.canvas.width;
+                const h = this.canvas.height;
+
+                ctx.clearRect(0, 0, w, h);
+                ctx.save();
+                
+                ctx.translate(this.view.x, this.view.y);
+                const scale = this.view.zoom * this.baseScale;
+                ctx.scale(scale, scale);
+
+                // 1. Grid
+                this.drawGridMesh(ctx);
+
+                // 2. Garne (Texturiert)
+                this.stitches.forEach(s => this.drawTexturedStitch(ctx, s, 1.0));
+
+                // 3. Vorschau
+                if (this.tempStart && this.hoverHole) {
+                    const activeYarn = this.yarns.find(y => y.active);
+                    const previewStitch = {
+                        x1: this.tempStart.col, y1: this.tempStart.row,
+                        x2: this.hoverHole.col, y2: this.hoverHole.row,
+                        yarnId: activeYarn.id
+                    };
+                    // Bei Vorschau leicht transparent
+                    ctx.globalAlpha = 0.7;
+                    this.drawTexturedStitch(ctx, previewStitch, 0.7);
+                    ctx.globalAlpha = 1.0;
+                }
+
+                // 4. Interface Highlights (Hover)
+                const lw = 2 / scale;
+                if (this.hoverHole) {
+                    const c = this.gridToMM(this.hoverHole.col, this.hoverHole.row);
+                    ctx.fillStyle = "rgba(231, 76, 60, 0.5)";
+                    ctx.fillRect(c.x - this.grid.holeSize/2, c.y - this.grid.holeSize/2, this.grid.holeSize, this.grid.holeSize);
+                }
+                if (this.tempStart) {
+                    const c = this.gridToMM(this.tempStart.col, this.tempStart.row);
+                    ctx.strokeStyle = "#e74c3c";
+                    ctx.lineWidth = lw;
+                    ctx.strokeRect(c.x - this.grid.holeSize/2, c.y - this.grid.holeSize/2, this.grid.holeSize, this.grid.holeSize);
+                }
+
+                ctx.restore();
+            }
+
+            drawGridMesh(ctx) {
+                const totalW = this.grid.cols * this.grid.holeSize + (this.grid.cols + 1) * this.grid.gapSize;
+                const totalH = this.grid.rows * this.grid.holeSize + (this.grid.rows + 1) * this.grid.gapSize;
+
+                // Plastikbasis
+                ctx.fillStyle = "#ecf0f1"; 
+                // Schlagschatten für 3D Effekt des ganzen Gitters
+                ctx.shadowColor = "rgba(0,0,0,0.4)";
+                ctx.shadowBlur = 1.0; 
+                ctx.shadowOffsetX = 0.5;
+                ctx.shadowOffsetY = 0.5;
+                
+                ctx.beginPath();
+                ctx.rect(0, 0, totalW, totalH);
+                ctx.fill();
+                ctx.shadowColor = "transparent";
+
+                // Löcher
+                ctx.fillStyle = "#1a252f"; 
+                const cellSize = this.grid.holeSize + this.grid.gapSize;
+                for(let r=0; r<this.grid.rows; r++) {
+                    for(let c=0; c<this.grid.cols; c++) {
+                        const x = this.grid.gapSize + c * cellSize;
+                        const y = this.grid.gapSize + r * cellSize;
+                        ctx.fillRect(x, y, this.grid.holeSize, this.grid.holeSize);
+                    }
+                }
+            }
+
+            // *** DAS HERZSTÜCK: Die realistische Garn-Funktion ***
+            drawTexturedStitch(ctx, s, alpha) {
+                const yarn = this.yarns.find(y => y.id === s.yarnId);
+                if (!yarn) return;
+
+                const start = this.gridToMM(s.x1, s.y1);
+                const end = this.gridToMM(s.x2, s.y2);
+
+                const dx = end.x - start.x;
+                const dy = end.y - start.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                const angle = Math.atan2(dy, dx);
+
+                ctx.save();
+                
+                // Wir bewegen den Kontext zum Startpunkt und drehen ihn
+                // So können wir das Garn einfach horizontal von 0 bis dist zeichnen
+                ctx.translate(start.x, start.y);
+                ctx.rotate(angle);
+
+                // Farben vorbereiten
+                const baseColor = yarn.color;
+                const shadowColor = this.adjustColor(baseColor, -60); // Sehr dunkel für Tiefen
+                const midColor = this.adjustColor(baseColor, -20);    // Etwas dunkler als Basis
+                const lightColor = this.adjustColor(baseColor, 40);   // Highlight für den Glanz
+
+                const r = yarn.thickness / 2;
+
+                // 1. Schlagschatten auf dem Canvas (unter dem Garn)
+                ctx.shadowColor = "rgba(0,0,0,0.4)";
+                ctx.shadowBlur = r;
+                ctx.shadowOffsetY = r * 0.5;
+                
+                // 2. Basis-Schlauch (Dunkel)
+                ctx.fillStyle = midColor;
+                ctx.beginPath();
+                // Abgerundete Enden
+                ctx.roundRect(0, -r, dist, yarn.thickness, r);
+                ctx.fill();
+                
+                // Schatten resetten für Textur
+                ctx.shadowColor = "transparent";
+
+                // 3. TEXTUR: Geflochtener Look ("Braided")
+                // Wir zeichnen diagonale Stränge über die Länge
+                
+                // Wie dicht sind die Windungen? 
+                const twistDensity = yarn.thickness * 0.6; 
+                
+                ctx.lineCap = "butt"; // Wichtig für saubere Schnitte
+                
+                // Wir nutzen clipping, damit die Textur nicht über die abgerundeten Enden hinausmalt
+                ctx.beginPath();
+                ctx.roundRect(0, -r, dist, yarn.thickness, r);
+                ctx.clip();
+
+                for (let i = -yarn.thickness; i < dist; i += twistDensity) {
+                    const xStart = i;
+                    const xEnd = i + twistDensity * 1.5; // Leichte Überlappung/Neigung
+
+                    // Jeder Strang ist eine diagonale Linie/Kurve
+                    
+                    // A. Dunkle Kante (Spalt zwischen Strängen)
+                    ctx.strokeStyle = shadowColor;
+                    ctx.lineWidth = 1.5; // Feinere Linie im Zoom
+                    ctx.beginPath();
+                    ctx.moveTo(xStart, -r);
+                    ctx.lineTo(xEnd, r); 
+                    ctx.stroke();
+
+                    // B. Hauptstrang (Heller)
+                    // Wir zeichnen eine dicke Linie genau daneben
+                    ctx.strokeStyle = baseColor;
+                    ctx.lineWidth = twistDensity; // Füllt den Raum
+                    ctx.beginPath();
+                    // Ein bisschen Kurve reinbringen für Volumen
+                    ctx.moveTo(xStart + 0.2, -r);
+                    ctx.quadraticCurveTo(xStart + (xEnd-xStart)/2 + 0.5, 0, xEnd + 0.2, r);
+                    ctx.stroke();
+
+                    // C. Highlight (Polyester Glanz)
+                    // Ein kleiner weißer/heller Strich in der Mitte des Strangs
+                    ctx.strokeStyle = lightColor;
+                    ctx.lineWidth = twistDensity * 0.3;
+                    ctx.globalAlpha = 0.6 * alpha; // Glanz ist etwas transparent
+                    ctx.beginPath();
+                    ctx.moveTo(xStart + 0.2, -r*0.6); // Nicht ganz oben anfangen
+                    ctx.quadraticCurveTo(xStart + (xEnd-xStart)/2 + 0.5, 0, xEnd + 0.2, r*0.6); // Nicht ganz unten aufhören
+                    ctx.stroke();
+                    ctx.globalAlpha = 1.0;
+                }
+
+                ctx.restore();
+            }
+
+            // --- UI Events ---
+            onMouseDown(e) {
+                const rect = this.canvas.getBoundingClientRect();
+                const mx = e.clientX - rect.left;
+                const my = e.clientY - rect.top;
+
+                if (e.button === 2 || e.button === 1) {
+                    this.view.isDragging = true;
+                    this.view.lastMouse = { x: e.clientX, y: e.clientY };
+                    return;
+                }
+                if (e.button === 0) {
+                    const hole = this.screenToGrid(mx, my);
+                    if (hole) {
+                        if (!this.tempStart) this.tempStart = hole;
+                        else {
+                            this.addStitch(this.tempStart, hole);
+                            this.tempStart = null;
+                        }
+                    } else {
+                        this.tempStart = null;
+                    }
+                    this.requestDraw();
+                }
+            }
+
+            onMouseMove(e) {
+                if (this.view.isDragging) {
+                    const dx = e.clientX - this.view.lastMouse.x;
+                    const dy = e.clientY - this.view.lastMouse.y;
+                    this.view.x += dx;
+                    this.view.y += dy;
+                    this.view.lastMouse = { x: e.clientX, y: e.clientY };
+                    this.requestDraw();
+                    return;
+                }
+                const rect = this.canvas.getBoundingClientRect();
+                const hole = this.screenToGrid(e.clientX - rect.left, e.clientY - rect.top);
+                if (this.hoverHole !== hole) {
+                    this.hoverHole = hole;
+                    this.requestDraw();
+                } else if (hole && (this.hoverHole.col !== hole.col || this.hoverHole.row !== hole.row)) {
+                    this.hoverHole = hole;
+                    this.requestDraw();
+                }
+            }
+
+            onMouseUp(e) {
+                if (e.button === 2 || e.button === 1) this.view.isDragging = false;
+            }
+
+            onWheel(e) {
+                e.preventDefault();
+                const factor = 1 + (e.deltaY > 0 ? -0.1 : 0.1);
+                const rect = this.canvas.getBoundingClientRect();
+                const mx = e.clientX - rect.left;
+                const my = e.clientY - rect.top;
+                const dx = mx - this.view.x;
+                const dy = my - this.view.y;
+                this.view.x -= dx * (factor - 1);
+                this.view.y -= dy * (factor - 1);
+                this.view.zoom *= factor;
+                this.requestDraw();
+            }
+
+            // --- Logic ---
+            addYarn() {
+                const color = document.getElementById('yarnColor').value;
+                const thick = parseFloat(document.getElementById('yarnThickness').value);
+                this.yarns.forEach(y => y.active = false);
+                this.yarns.push({ id: this.yarnCounter++, color, thickness: thick, active: true });
+                this.renderUI();
+            }
+
+            selectYarn(id) {
+                this.yarns.forEach(y => y.active = (y.id === id));
+                this.renderUI();
+            }
+
+            addStitch(start, end) {
+                const activeYarn = this.yarns.find(y => y.active);
+                this.stitches.push({
+                    id: this.stitchCounter++,
+                    x1: start.col, y1: start.row, x2: end.col, y2: end.row,
+                    yarnId: activeYarn.id
+                });
+                this.renderUI();
+                this.requestDraw();
+            }
+
+            deleteStitch(id) {
+                this.stitches = this.stitches.filter(s => s.id !== id);
+                this.renderUI();
+                this.requestDraw();
+            }
+
+            clearStitches() {
+                if(confirm("Alles löschen?")) { this.stitches = []; this.renderUI(); this.requestDraw(); }
+            }
+
+            renderUI() {
+                const ulYarn = document.getElementById('yarnList');
+                ulYarn.innerHTML = '';
+                this.yarns.forEach(y => {
+                    const li = document.createElement('li');
+                    li.className = `list-item ${y.active ? 'active' : ''}`;
+                    // Wir geben dem Garn-Preview auch die Farbe
+                    li.innerHTML = `<div class="yarn-preview" style="background-color:${y.color}"></div> 
+                                    <span>${y.thickness}mm</span>`;
+                    li.onclick = () => this.selectYarn(y.id);
+                    ulYarn.appendChild(li);
+                });
+
+                const ulStitch = document.getElementById('stitchList');
+                ulStitch.innerHTML = '';
+                [...this.stitches].reverse().forEach(s => {
+                    const yarn = this.yarns.find(y => y.id === s.yarnId);
+                    const li = document.createElement('li');
+                    li.className = 'list-item';
+                    li.innerHTML = `
+                        <div class="yarn-preview" style="background-color:${yarn ? yarn.color : '#fff'}; width:14px; height:14px; margin-right:8px;"></div>
+                        <div class="stitch-info">#${s.id} [${s.x1}/${s.y1} → ${s.x2}/${s.y2}]</div>
+                        <button class="delete-btn" onclick="app.deleteStitch(${s.id})">×</button>
+                    `;
+                    ulStitch.appendChild(li);
+                });
+            }
+
+            saveProject() {
+                const blob = new Blob([JSON.stringify({grid:this.grid, yarns:this.yarns, stitches:this.stitches})], {type:'application/json'});
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'projekt.json';
+                a.click();
+            }
+
+            loadProject(input) {
+                const file = input.files[0];
+                if(!file) return;
+                const r = new FileReader();
+                r.onload = e => {
+                    const d = JSON.parse(e.target.result);
+                    this.grid = d.grid; this.yarns = d.yarns; this.stitches = d.stitches;
+                    document.getElementById('gridCols').value = this.grid.cols;
+                    document.getElementById('gridRows').value = this.grid.rows;
+                    document.getElementById('holeSize').value = this.grid.holeSize;
+                    document.getElementById('gapSize').value = this.grid.gapSize;
+                    this.renderUI(); this.requestDraw();
+                };
+                r.readAsText(file);
+                input.value = '';
+            }
+
+            exportSVG() {
+                // SVG Export: Hier bleiben wir bei einfachen Linien, aber mit stroke-dasharray trick für Textur?
+                // Um Komplexität gering zu halten, exportieren wir für SVG solide Linien, 
+                // da SVG meist für Schematics genutzt wird.
+                const totalW = this.grid.cols * this.grid.holeSize + (this.grid.cols + 1) * this.grid.gapSize;
+                const totalH = this.grid.rows * this.grid.holeSize + (this.grid.rows + 1) * this.grid.gapSize;
+                let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}mm" height="${totalH}mm" viewBox="0 0 ${totalW} ${totalH}">`;
+                svg += `<rect width="100%" height="100%" fill="#ecf0f1"/>`;
+                svg += `<g fill="#fff">`;
+                const cs = this.grid.holeSize + this.grid.gapSize;
+                for(let r=0; r<this.grid.rows; r++) {
+                    for(let c=0; c<this.grid.cols; c++) {
+                        svg += `<rect x="${this.grid.gapSize + c*cs}" y="${this.grid.gapSize + r*cs}" width="${this.grid.holeSize}" height="${this.grid.holeSize}"/>`;
+                    }
+                }
+                svg += `</g>`;
+                this.stitches.forEach(s => {
+                    const y = this.yarns.find(ya => ya.id === s.yarnId);
+                    const st = this.gridToMM(s.x1, s.y1); const en = this.gridToMM(s.x2, s.y2);
+                    // Wir machen die SVG Linie etwas "fancy" mit zwei Strichen um Volumen anzudeuten
+                    svg += `<line x1="${st.x}" y1="${st.y}" x2="${en.x}" y2="${en.y}" stroke="${y.color}" stroke-width="${y.thickness}" stroke-linecap="round"/>`;
+                    // Highlight-Linie
+                     svg += `<line x1="${st.x}" y1="${st.y}" x2="${en.x}" y2="${en.y}" stroke="rgba(255,255,255,0.3)" stroke-width="${y.thickness/3}" stroke-linecap="round"/>`;
+                });
+                svg += `</svg>`;
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob([svg], {type:'image/svg+xml'}));
+                a.download = 'canvas.svg';
+                a.click();
+            }
+        }
+
+        const app = new App();
+    </script>
+</body>
+</html>
